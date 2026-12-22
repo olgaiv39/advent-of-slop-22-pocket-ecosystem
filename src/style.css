@@ -43,6 +43,7 @@ svg { inline-size: 1.2em; block-size: 1.2em; flex: none; vertical-align: middle;
 }
 .wordmark, .tabs, .tabs a { display: flex; align-items: center; gap: .75rem; }
 .wordmark { color: var(--paper); text-decoration: none; font: 500 1.05rem var(--serif); }
+.wordmark .wordmark-short { display: none; }
 .wordmark svg { width: 26px; height: 23px; color: var(--accent); }
 .tabs { gap: clamp(12px, 2.3vw, 30px); }
 .tabs a, #language { min-height: 42px; }
@@ -538,10 +539,10 @@ dialog { width: min(94vw, 570px); }
   .species canvas { height: 76px; }
   .species[data-specimen="bullhead"] canvas { height: 105px; }
   .scene-clock .eyebrow { letter-spacing: .07em; }
-  [lang="pl"] .wordmark span { max-width: 17ch; }
+  [lang="pl"] .wordmark-full { display: none; }
+  [lang="pl"] .wordmark .wordmark-short { display: block; }
 }
 @media (max-width: 365px) {
-  [lang="pl"] .wordmark span { max-width: 13ch; }
   .scene-console { padding-inline: 5px; }
   .view-switch button { padding-inline: .5rem; font-size: .74rem; }
   .camera-caption, .follow-banner { max-width: 58%; font-size: .7rem; }

@@ -21,7 +21,7 @@ const population = [
   ['monkey', .592, .861, .052, .037], ['tubenose', .837, .842, .047, .035],
   ['mallard', .59, .259, .046, .032], ['coot', .40, .259, .038, .034],
   ['toad', .839, .42, .026, .039], ['toad', .862, .453, .018, .042], ['toad', .905, .42, .022, .044],
-  ['crayfish', .74, .91, .060, .016],
+  ['crayfish', .858, .905, .054, .016],
 ] as const satisfies readonly (readonly [Specimen, number, number, number, number])[];
 
 const birds = (a: Animal) => a.species === 'mallard' || a.species === 'coot';

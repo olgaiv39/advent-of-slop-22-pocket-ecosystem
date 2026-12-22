@@ -98,7 +98,9 @@ function render() {
   const previous = scene;
   app.innerHTML = `
     <header class="masthead">
-      <a class="wordmark" href="#top">${icon('wave')} <span>${lang === 'en' ? 'Beneath the Palace' : 'Pod powierzchnią Łazienek'}</span></a>
+      <a class="wordmark" href="#top" aria-label="${t.title1} ${t.title2}">${icon('wave')}
+        <span class="wordmark-full">${t.title1} ${t.title2}</span>
+        ${lang === 'pl' ? '<span class="wordmark-short" aria-hidden="true">Łazienki</span>' : ''}</a>
       <nav class="tabs" aria-label="${t.life}">
         <a href="#field-guide">${t.index}</a>
         <button id="language" type="button" lang="${lang === 'en' ? 'pl' : 'en'}" aria-label="${lang === 'en' ? 'Po polsku' : 'In English'}">${lang === 'en' ? 'PL' : 'EN'}</button>
@@ -393,6 +395,9 @@ function updateSceneControls() {
   banner.textContent = a ? `${x.following} · ${speciesName(a.species, lang)} · ${a.resting ? x.resting : a.foraging ? x.foraging : x.swimming}` : '';
   byId('camera-caption').hidden = !close || Boolean(a);
   byId('camera-caption-text').textContent = scene.view === 'bottom' ? x.bottomHint : x.explorerHint;
+  const dusk = phaseAt(pond.hour, pond.season) === 'dusk';
+  byId<HTMLButtonElement>('dusk').disabled = dusk;
+  byId<HTMLButtonElement>('scene-dusk').disabled = dusk;
   byId('scene-dusk').hidden = scene.view !== 'bottom';
   app.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === scene.view && !a)));
   const observe = byId('observe');

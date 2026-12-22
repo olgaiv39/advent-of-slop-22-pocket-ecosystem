@@ -117,6 +117,13 @@ export function paintSpecimen(canvas: HTMLCanvasElement, specimen: Specimen) {
   draw();
 }
 
+// Composite the articulated sections at integer coordinates before transforming the
+// complete silhouette. This keeps transparent strip boundaries from stacking on screen.
+const fishFrame = document.createElement('canvas');
+fishFrame.width = 240;
+fishFrame.height = 192;
+const fishContext = fishFrame.getContext('2d');
+
 function drawAnimal(c: CanvasRenderingContext2D, a: Animal, x: number, y: number, w: number, light: number, murk: number) {
   const image = sprite(a.species);
   if (!image?.naturalWidth) return;
@@ -129,7 +136,7 @@ function drawAnimal(c: CanvasRenderingContext2D, a: Animal, x: number, y: number
   c.rotate(a.pitch * -direction);
   c.scale(direction * (.28 + Math.abs(a.facing) * .72), 1);
   c.globalAlpha = bird ? .92 : clamp(.49 + light * .33 - a.depth * .15 - murk * .35 + (a.species === 'bullhead' ? .06 : 0), .25, .92);
-  if (bird || crayfish || w < 32) {
+  if (bird || crayfish || w < 32 || !fishContext) {
     if (bird) {
       c.save();
       c.translate(0, height);
@@ -141,13 +148,22 @@ function drawAnimal(c: CanvasRenderingContext2D, a: Animal, x: number, y: number
     c.drawImage(image, -w / 2, -height / 2, w, height);
   } else {
     const columns = w > 100 ? 14 : 9;
-    const sway = w * (a.resting ? .005 : .018 + Math.hypot(a.vx, a.vy) * .31);
+    const frameW = fishFrame.width;
+    const frameH = fishFrame.height;
+    const spriteH = Math.round(frameW * image.naturalHeight / image.naturalWidth);
+    const sway = frameW * (a.resting ? .005 : .018 + Math.hypot(a.vx, a.vy) * .31);
+    fishContext.clearRect(0, 0, frameW, frameH);
     for (let i = 0; i < columns; i++) {
       const u = i / columns;
-      const shift = Math.sin(a.phase - u * 4.7) * sway * u ** 2.4;
-      const cell = image.naturalWidth / columns;
-      c.drawImage(image, cell * i, 0, cell, image.naturalHeight, (u - .5) * w, shift - height / 2, w / columns + .32, height);
+      const left = Math.round(u * frameW);
+      const right = Math.round((i + 1) / columns * frameW);
+      const shift = Math.round((frameH - spriteH) / 2 + Math.sin(a.phase - u * 4.7) * sway * u ** 2.4);
+      const sourceScale = image.naturalWidth / frameW;
+      fishContext.drawImage(image, left * sourceScale, 0, (right - left) * sourceScale, image.naturalHeight,
+        left, shift, right - left, spriteH);
     }
+    const pixelScale = w / frameW;
+    c.drawImage(fishFrame, -w / 2, -frameH * pixelScale / 2, w, frameH * pixelScale);
   }
   c.restore();
 }
