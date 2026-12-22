@@ -1,10 +1,15 @@
 import './style.css';
-import { copy, specimens } from './content';
+import { copy, exhibit } from './content';
 import type { Language } from './content';
-import { actionIds, applyAction, clamp, clarity, createPond, lightAt, scenarioIds, stepPond, weatherIds } from './pond';
-import type { Action, Pond, Reading, Scenario, Weather } from './pond';
-import { paintSpecimen, PondScene } from './scene';
-import type { Specimen } from './scene';
+import { actionIds, applyAction, clamp, clarity, createPond, lightAt, phaseAt, scenarioIds, seasonIds, stepPond, surfaceLight, weatherIds } from './pond';
+import type { Action, Pond, Reading, Scenario, Season, Weather } from './pond';
+import { paintSpecimen, PondScene, viewIds } from './scene';
+import type { Sighting, View } from './scene';
+import { speciesName, survey, wildlife } from './wildlife';
+import type { Specimen } from './wildlife';
+import { bindGuide, discover, discoveries, guideMarkup, updateDiscoveries } from './guide';
+import { Ambience } from './ambience';
+import { savePostcard } from './postcard';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 const storageKey = 'beneath-the-palace-language';
@@ -12,6 +17,17 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let lang: Language = 'en';
 try { if (localStorage.getItem(storageKey) === 'pl') lang = 'pl'; } catch { /* Local preferences are optional. */ }
 const trans = () => copy[lang];
+const locale = () => exhibit[lang];
+const sound = new Ambience();
+const saved = (key: string) => {
+  try { return localStorage.getItem('beneath-' + key); } catch { return null; }
+};
+function storePreference(key: string, value: string) {
+  try { localStorage.setItem('beneath-' + key, value); } catch { /* Preferences are optional. */ }
+}
+let observing = false;
+let currentSighting: Sighting | null = null;
+
 const icons = {
   down: 'M12 4v15m-5-5 5 5 5-5',
   wave: 'M2 9c3-4 6 4 10 0s7 4 10 0M2 15c3-4 6 4 10 0s7 4 10 0',
@@ -26,6 +42,9 @@ const icons = {
   close: 'm6 6 12 12M18 6 6 18',
   arrow: 'M4 12h15m-5-5 5 5-5 5',
   eye: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
+  sound: 'M3 9h4l5-4v14l-5-4H3Zm13 0a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12',
+  camera: 'M3 7h4l2-3h6l2 3h4v13H3Zm13 6a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+  moon: 'M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z',
   bubbles: 'M12 15a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM21 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z M20 17h.01',
 };
 type Icon = keyof typeof icons;
@@ -33,8 +52,9 @@ const icon = (id: Icon) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="no
 const weatherIcons: Record<Weather, Icon> = { clear: 'sun', rain: 'drop', heat: 'heat' };
 const actionIcons: Record<Action, Icon> = { runoff: 'drop', aerate: 'wind', plant: 'leaf' };
 const playbackSpeeds = [1, 8, 24] as const;
-let speed: (typeof playbackSpeeds)[number] = 1;
-let pond = createPond('morning');
+let speed: (typeof playbackSpeeds)[number] = playbackSpeeds.find(rate => String(rate) === saved('speed')) ?? 1;
+const lastSeason = seasonIds.find(season => season === saved('season'));
+let pond = createPond('morning', lastSeason);
 let history: Reading[] = [reading(pond)];
 let paused = reduced.matches;
 let lastSampleHour = pond.hour;
@@ -74,20 +94,20 @@ function day(hour: number) {
 function render() {
   const t = trans();
   document.documentElement.lang = lang;
-  const guideCards = Object.entries(specimens).map(([id, entry]) => {
-    const [name, zone] = entry[lang];
-    return `<button class="species" data-specimen="${id}" type="button"><canvas width="188" height="96" data-portrait="${id}" aria-hidden="true"></canvas><span class="zone">${zone}</span><strong>${name}</strong>${entry.latin ? `<em>${entry.latin}</em>` : ''}</button>`;
-  }).join('');
+  const x = locale();
+  const previous = scene;
   app.innerHTML = `
     <header class="masthead">
-      <a class="wordmark" href="#top">${icon('wave')} <span>Beneath the Palace</span></a>
+      <a class="wordmark" href="#top" aria-label="${t.title1} ${t.title2}">${icon('wave')}
+        <span class="wordmark-full">${t.title1} ${t.title2}</span>
+        ${lang === 'pl' ? '<span class="wordmark-short" aria-hidden="true">Łazienki</span>' : ''}</a>
       <nav class="tabs" aria-label="${t.life}">
         <a href="#field-guide">${t.index}</a>
         <button id="language" type="button" lang="${lang === 'en' ? 'pl' : 'en'}" aria-label="${lang === 'en' ? 'Po polsku' : 'In English'}">${lang === 'en' ? 'PL' : 'EN'}</button>
       </nav>
     </header>
     <section class="scene" id="top" aria-label="${t.sceneLabel}">
-      <img class="scene-art" src="./art/palace-pond.webp" width="1536" height="1024" alt=""><div class="conditions" aria-hidden="true"></div>
+      <img class="scene-art" src="./art/palace-pond.webp" width="1536" height="1024" alt="">
       <canvas id="pond-art" class="pond-art" aria-hidden="true"></canvas>
       <div class="scene-shade" aria-hidden="true"></div>
       <div class="hero-copy">
@@ -99,9 +119,24 @@ function render() {
         <a class="dive button" href="#keeper">${t.dive}${icon('down')}</a>
       </div>
       <div class="depth-marker" aria-hidden="true"><span>${t.waterline}</span><i></i></div>
-      <button class="scene-specimen" data-specimen="carp" type="button">${icon('eye')} ${specimens.carp[lang][0]}</button>
+      <button class="scene-specimen" id="find-bullhead" type="button">${icon('eye')} ${x.signature}</button>
+      <div class="camera-caption" id="camera-caption" hidden><span id="camera-caption-text"></span> <button class="text-button" type="button" id="scene-dusk">${x.nextDusk}</button></div>
+      <div id="follow-banner" class="follow-banner" hidden>
+        <span id="follow-caption"></span><button type="button" class="button secondary" id="stop-follow">${x.stopFollow}</button>
+      </div>
       <div class="scene-clock"><span id="scene-weather">${icon('sun')}</span><div><span class="eyebrow" id="scene-day"></span><strong id="scene-time"></strong></div></div>
     </section>
+    <div class="scene-console" aria-label="${x.camera}">
+      <div role="group" class="view-switch" aria-label="${x.camera}">
+        ${viewIds.map(view => `<button type="button" data-view="${view}" aria-pressed="false">${x[view]}</button>`).join('')}
+      </div>
+      <div class="view-switch scene-actions">
+        <button type="button" id="observe" aria-pressed="false">${icon('eye')} <span>${x.observe}</span></button>
+        <button type="button" id="sound" aria-label="${x.sound}" aria-pressed="false">${icon('sound')} <span>${x.sound}</span></button>
+        <button type="button" id="postcard">${icon('camera')} <span>${x.postcard}</span></button>
+      </div>
+    </div>
+    <div class="announcement" id="scene-notice" role="status"></div>
     <div class="water-bar" aria-label="${t.readings}">
       ${([
         ['oxygen', 'bubbles', t.oxygen, 'mg/L'],
@@ -112,14 +147,23 @@ function render() {
     </div>
     <div class="editorial">
       <section id="keeper" class="keeper" aria-label="${t.mobileLabel}">
-        <div class="section-title"><h2>${t.controls}</h2><p>${t.introControls}</p></div>
+        <div class="section-title"><h2>${t.controls}</h2><p>${t.introControls} ${x.readingNote}</p></div>
         <div class="keeper-grid">
           <div class="control-column">
             <label class="eyebrow" for="scenario">${t.experiment}</label>
             <select id="scenario">${scenarioIds.map(key => `<option value="${key}">${t[key]}</option>`).join('')}</select>
+            <label class="eyebrow season-label" for="season">${x.season}</label>
+            <select id="season">${seasonIds.map(key => `<option value="${key}">${x[key]}</option>`).join('')}</select>
             <fieldset>
               <legend class="eyebrow">${t.climate}</legend>
               <div class="weather-options">${weatherIds.map(key => `<button data-weather="${key}" type="button" aria-pressed="false">${icon(weatherIcons[key])}${t[key]}</button>`).join('')}</div>
+            </fieldset>
+            <fieldset class="ranges">
+              <label for="shade"><span>${x.shade}</span><output id="shade-value"></output></label>
+              <input id="shade" type="range" min="0" max="90" value="18">
+              <label for="plant-cover"><span>${x.coverage}</span><output id="plant-cover-value"></output></label>
+              <input id="plant-cover" type="range" min="0" max="100">
+              <p id="actual-cover"></p>
             </fieldset>
             <fieldset>
               <legend class="eyebrow">${t.edit}</legend>
@@ -131,7 +175,10 @@ function render() {
               <div><p class="eyebrow">${t.readings}</p><h3 id="pond-mood"></h3></div>
               <span id="oxygen-dot" aria-hidden="true"></span>
             </div>
-            <p id="pond-insight"></p>
+            <p id="pond-insight"></p><p class="effect-note" id="effect-note"></p>
+            <dl class="drivers">
+              ${([['light', t.light], ['nutrients', x.nutrientLevel], ['detritus', x.detritus], ['activity', x.activity]] as const).map(([id, label]) => `<div><dt>${label}</dt><dd id="driver-${id}"></dd></div>`).join('')}
+            </dl>
             <figure class="trace">
               <figcaption class="eyebrow">${t.chart} <span>mg/L</span></figcaption>
               <canvas aria-hidden="true" id="oxygen-trace"></canvas>
@@ -142,6 +189,10 @@ function render() {
               <div class="speeds" role="group" aria-label="${t.rates}">${playbackSpeeds.map(value => `<button data-speed="${value}" aria-pressed="false" type="button">${value}×</button>`).join('')}</div>
               <button type="button" id="reset" aria-label="${t.reset}">${icon('reset')} <span>${t.reset}</span></button>
             </div>
+            <div class="restore-row">
+              <button type="button" class="text-button" id="baseline">${x.baseline}</button>
+              <button type="button" class="text-button" id="dusk">${x.nextDusk}</button>
+            </div>
           </div>
         </div>
       </section>
@@ -150,10 +201,7 @@ function render() {
         <div class="announcement" id="announce" role="status"></div>
         <ol id="notes"></ol>
       </section>
-      <section class="guide" id="field-guide">
-        <div class="section-title"><h2>${t.index}</h2><p>${t.introGuide}</p></div>
-        <div class="species-grid">${guideCards}</div>
-      </section>
+      ${guideMarkup(lang)}
       <footer>
         <details id="sources"><summary>${t.method}</summary>
           <p>${t.model} ${t.local}</p>
@@ -162,8 +210,7 @@ function render() {
             <li><a href="https://www.lazienki-krolewskie.pl/public/upload/download/MAPA%20WODNA2.pdf">${t.map}</a></li>
             <li><a href="https://www.usgs.gov/water-science-school/science/dissolved-oxygen-and-water">${t.evidence}</a></li>
             <li><a href="https://www.epa.gov/caddis/nutrients">${t.nutrients}</a></li>
-            <li><a href="https://www.wildlifetrusts.org/wildlife-explorer/freshwater-fish/roach">${specimens.roach[lang][0]} · The Wildlife Trusts</a></li>
-            <li><a href="https://www.iucngisd.org/gisd/speciesname/Faxonius%2Blimosus">${specimens.crayfish[lang][0]} · IUCN</a></li>
+            <li><a href="${survey}#page=62">BioBlitz 2025 · 62–65</a></li>
           </ul>
         </details>
         <p>${t.credits}</p>
@@ -172,12 +219,23 @@ function render() {
     <dialog id="specimen-dialog" aria-labelledby="specimen-title">
       <button type="button" id="close-specimen" class="dialog-close" aria-label="${t.close}">${icon('close')}</button>
       <div class="portrait-frame"><canvas id="large-portrait" width="360" height="190" aria-hidden="true"></canvas></div>
-      <div class="entry"><p class="eyebrow" id="specimen-zone"></p><h2 id="specimen-title"></h2><em id="specimen-latin"></em><p id="specimen-description"></p></div>
+      <div class="entry">
+        <p class="eyebrow" id="specimen-zone"></p><h2 id="specimen-title"></h2>
+        <p class="bilingual-name"><span id="specimen-alt"></span> · <em id="specimen-latin"></em></p>
+        <button type="button" class="button secondary" id="follow">${icon('eye')} ${x.follow}</button>
+        <dl id="specimen-facts"></dl>
+        <p class="eyebrow">${x.references}</p><ul id="specimen-sources"></ul>
+      </div>
     </dialog>`;
 
   observer?.disconnect();
   chartObserver?.disconnect();
   scene = new PondScene(byId<HTMLCanvasElement>('pond-art'), byId('top'));
+  if (previous) {
+    scene.view = previous.view;
+    scene.following = previous.following;
+    scene.animals.individuals.splice(0, scene.animals.individuals.length, ...previous.animals.individuals);
+  }
   scene.resize();
   observer = new ResizeObserver(() => { scene.resize(); scene.render(pond, elapsedVisual, !reduced.matches); });
   observer.observe(byId('top'));
@@ -187,6 +245,69 @@ function render() {
   for (const canvas of app.querySelectorAll<HTMLCanvasElement>('[data-portrait]')) {
     paintSpecimen(canvas, canvas.dataset.portrait as Specimen);
   }
+  bindGuide(lang);
+  byId('observe').addEventListener('click', () => setObservation(!observing));
+  byId('sound').addEventListener('click', async () => {
+    try { await sound.toggle(); }
+    catch { showNotice(locale().soundError); }
+    updateSceneControls();
+  });
+  byId('postcard').addEventListener('click', async () => {
+    const button = byId<HTMLButtonElement>('postcard');
+    button.disabled = true;
+    try {
+      await savePostcard(scene, pond, lang, discoveries, clock(pond.hour));
+      showNotice(locale().postcardReady);
+    } catch { showNotice(locale().postcardError); }
+    finally { button.disabled = false; }
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => button.addEventListener('click', () => {
+    scene.setView(button.dataset.view as View);
+    updateSceneControls();
+  }));
+  byId('find-bullhead').addEventListener('click', () => {
+    scene.setView('bottom');
+    updateSceneControls();
+    app.querySelector<HTMLButtonElement>('[data-view="bottom"]')?.focus({ preventScroll: true });
+  });
+  byId('stop-follow').addEventListener('click', () => {
+    scene.stopFollowing();
+    updateSceneControls();
+    app.querySelector<HTMLButtonElement>(`[data-view="${scene.view}"]`)?.focus({ preventScroll: true });
+  });
+  byId('follow').addEventListener('click', () => {
+    if (!currentSighting) return;
+    scene.follow(currentSighting.species, currentSighting.individual);
+    const dialog = byId<HTMLDialogElement>('specimen-dialog');
+    dialog.close();
+    dialogReturn = byId('stop-follow');
+    updateSceneControls();
+    byId('top').scrollIntoView({ behavior: reduced.matches ? 'instant' : 'smooth' });
+  });
+  const season = byId<HTMLSelectElement>('season');
+  season.value = pond.season;
+  season.addEventListener('change', () => {
+    pond.season = season.value as Season;
+    storePreference('season', pond.season);
+    if (scene.tracked?.species === 'toad' && (pond.season === 'autumn' || pond.season === 'winter')) scene.stopFollowing();
+    setEffect('seasonNote');
+    updateReadings();
+  });
+  const shade = byId<HTMLInputElement>('shade');
+  shade.addEventListener('input', () => {
+    pond.shade = Number(shade.value) / 100;
+    setEffect('shadeNote');
+    updateReadings();
+  });
+  const plants = byId<HTMLInputElement>('plant-cover');
+  plants.addEventListener('input', () => {
+    pond.plantTarget = Number(plants.value) / 100;
+    setEffect('coverNote');
+    updateReadings();
+  });
+  byId('baseline').addEventListener('click', () => reset('morning', true));
+  byId('dusk').addEventListener('click', advanceToDusk);
+  byId('scene-dusk').addEventListener('click', advanceToDusk);
   byId('language').addEventListener('click', () => {
     lang = lang === 'en' ? 'pl' : 'en';
     try { localStorage.setItem(storageKey, lang); } catch { /* Local preferences are optional. */ }
@@ -207,23 +328,25 @@ function render() {
   document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button => button.addEventListener('click', () => {
     const action = button.dataset.action as Action;
     applyAction(pond, action);
+    if (action === 'plant') setEffect('coverNote');
     const key = action === 'runoff' ? 'addedRunoff' : action === 'aerate' ? 'aerated' : 'planted';
     addNote({ key, hour: pond.hour });
     updateReadings();
   }));
   document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach(button => button.addEventListener('click', () => {
     speed = Number(button.dataset.speed) as typeof speed;
+    storePreference('speed', String(speed));
     updateReadings();
   }));
   document.querySelectorAll<HTMLButtonElement>('[data-specimen]').forEach(button => {
-    button.addEventListener('click', () => openSpecimen(button.dataset.specimen as Specimen, button));
+    button.addEventListener('click', () => openSpecimen({ species: button.dataset.specimen as Specimen }, button));
   });
   byId('pond-art').addEventListener('click', event => {
     const bounds = byId('pond-art').getBoundingClientRect();
     const x = event.clientX - bounds.left;
     const y = event.clientY - bounds.top;
     const specimen = scene.hit(x, y);
-    if (specimen) openSpecimen(specimen, document.querySelector<HTMLElement>('.scene-specimen'));
+    if (specimen) openSpecimen(specimen, app.querySelector<HTMLButtonElement>(`[data-view="${scene.view}"]`));
     else if (!paused && !reduced.matches) scene.disturb(x, y);
   });
   const dialog = byId<HTMLDialogElement>('specimen-dialog');
@@ -233,30 +356,124 @@ function render() {
   byId<HTMLSelectElement>('scenario').value = pond.scenario;
   updateReadings();
   renderNotes();
+  updateSceneControls();
   scene.render(pond, elapsedVisual, !reduced.matches);
 }
 
-function openSpecimen(id: Specimen, trigger: HTMLElement | null) {
-  const entry = specimens[id];
-  const [name, zone, description] = entry[lang];
-  byId('specimen-zone').textContent = zone;
+type Effect = 'seasonNote' | 'shadeNote' | 'coverNote' | 'duskNote';
+let effect: Effect | null = null;
+
+function showNotice(message: string) {
+  const box = byId('scene-notice');
+  box.textContent = message;
+  box.classList.add('toast');
+  setTimeout(() => { if (box.textContent === message) box.classList.remove('toast'); }, 3300);
+}
+
+function setEffect(value: Effect) {
+  effect = value;
+  byId('effect-note').textContent = locale()[value];
+}
+
+function setObservation(value: boolean) {
+  observing = value;
+  document.body.classList.toggle('observing', observing);
+  updateSceneControls();
+  if (observing) window.scrollTo({ top: 0, behavior: 'instant' });
+  scene.resize();
+  byId('observe').focus({ preventScroll: true });
+}
+
+function updateSceneControls() {
+  const x = locale();
+  document.body.classList.toggle('observing', observing);
+  const a = scene.tracked;
+  const close = scene.view !== 'palace' || Boolean(a);
+  byId('top').classList.toggle('is-close', close);
+  byId('follow-banner').hidden = !a;
+  const banner = byId('follow-caption');
+  banner.textContent = a ? `${x.following} · ${speciesName(a.species, lang)} · ${a.resting ? x.resting : a.foraging ? x.foraging : x.swimming}` : '';
+  byId('camera-caption').hidden = !close || Boolean(a);
+  byId('camera-caption-text').textContent = scene.view === 'bottom' ? x.bottomHint : x.explorerHint;
+  const dusk = phaseAt(pond.hour, pond.season) === 'dusk';
+  byId<HTMLButtonElement>('dusk').disabled = dusk;
+  byId<HTMLButtonElement>('scene-dusk').disabled = dusk;
+  byId('scene-dusk').hidden = scene.view !== 'bottom';
+  app.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === scene.view && !a)));
+  const observe = byId('observe');
+  const label = observing ? x.exitObserve : x.observe;
+  if (observe.dataset.label !== label) {
+    observe.dataset.label = label;
+    observe.querySelector('span')!.textContent = label;
+    observe.setAttribute('aria-pressed', String(observing));
+  }
+  const audio = byId('sound');
+  audio.setAttribute('aria-pressed', String(sound.active));
+  audio.title = sound.active ? x.soundOn : x.soundOff;
+}
+
+function openSpecimen(sighting: Sighting, trigger: HTMLElement | null) {
+  const id = sighting.species;
+  const entry = wildlife[id];
+  const [name, ...facts] = entry[lang];
+  const x = locale();
+  discover(id);
+  updateDiscoveries(lang);
+  currentSighting = sighting;
+  byId('specimen-zone').textContent = `${x[entry.group]} · ${entry.park ? x.documented : x.representative}`;
   byId('specimen-title').textContent = name;
-  byId('specimen-latin').textContent = entry.latin ?? '';
-  byId('specimen-description').textContent = description;
+  const alt = byId('specimen-alt');
+  alt.lang = lang === 'en' ? 'pl' : 'en';
+  alt.textContent = entry[lang === 'en' ? 'pl' : 'en'][0];
+  byId('specimen-latin').textContent = entry.latin;
+  byId('specimen-facts').innerHTML = [x.habitat, x.diet, x.behavior, x.role, x.status]
+    .map((label, i) => `<div><dt>${label}</dt><dd>${facts[i] ?? ''}</dd></div>`).join('');
+  byId('specimen-sources').innerHTML = entry.sources.map(([label, url]) =>
+    `<li><a href="${url}">${label.startsWith('BioBlitz') && lang === 'pl' ? 'BioBlitz 2025 · s. 62–65' : label}</a></li>`).join('');
+  const follow = byId<HTMLButtonElement>('follow');
+  const seasonal = id === 'toad' && (pond.season === 'autumn' || pond.season === 'winter');
+  follow.hidden = !scene.animals.individuals.some(a => a.species === id) || seasonal;
   paintSpecimen(byId<HTMLCanvasElement>('large-portrait'), id);
   dialogReturn = trigger;
-  byId<HTMLDialogElement>('specimen-dialog').showModal();
+  const dialog = byId<HTMLDialogElement>('specimen-dialog');
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   byId('close-specimen').focus();
 }
 
-function reset(scenario: Scenario) {
-  pond = createPond(scenario);
+function reset(scenario: Scenario, baseline = false) {
+  const season = baseline ? 'summer' : pond.season;
+  pond = createPond(scenario, season);
+  storePreference('season', season);
   history = [reading(pond)];
   lastSampleHour = pond.hour;
   pendingHours = 0;
   elapsedVisual = 0;
+  effect = null;
+  scene.reset();
+  byId<HTMLSelectElement>('scenario').value = scenario;
+  byId<HTMLSelectElement>('season').value = season;
   notes = [];
   addNote({ key: 'started', hour: pond.hour, detail: scenario });
+  updateReadings();
+}
+
+function progress(hours: number) {
+  stepPond(pond, hours);
+  if (pond.hour - lastSampleHour >= .65) {
+    history = [...history, reading(pond)].slice(-130);
+    lastSampleHour = pond.hour;
+  }
+}
+
+function advanceToDusk() {
+  // Integrate each step so a time jump still changes the whole water column.
+  for (let i = 0; i < 490; i++) {
+    if (phaseAt(pond.hour, pond.season) === 'dusk') break;
+    progress(.05);
+  }
+  setEffect('duskNote');
+  showNotice(locale().duskNote);
   updateReadings();
 }
 
@@ -273,18 +490,29 @@ function renderNotes() {
 
 function updateReadings() {
   const t = trans();
+  const x = locale();
+  byId('shade-value').textContent = Math.round(pond.shade * 100) + '%';
+  byId('plant-cover-value').textContent = Math.round(pond.plantTarget * 100) + '%';
+  byId('actual-cover').textContent = `${x.actualCover} · ${Math.round(pond.plants * 100)}%`;
+  byId<HTMLInputElement>('shade').value = String(Math.round(pond.shade * 100));
+  byId<HTMLInputElement>('plant-cover').value = String(Math.round(pond.plantTarget * 100));
+  byId('effect-note').textContent = effect ? x[effect] : '';
   const values = { oxygen: number(pond.oxygen, 1), clarity: String(Math.round(100 * clarity(pond))), temperature: number(pond.temperature, 1), algae: String(Math.round(100 * pond.algae)) };
+  const drivers = { light: surfaceLight(pond), nutrients: pond.nutrients, detritus: pond.detritus, activity: pond.activity };
+  Object.entries(drivers).forEach(([id, value]) => { byId(`driver-${id}`).textContent = Math.round(value * 100) + '%'; });
   Object.entries(values).forEach(([id, value]) => { byId(`value-${id}`).textContent = value; });
-  byId('scene-day').textContent = day(pond.hour);
+  byId('scene-day').textContent = `${x[pond.season]} · ${x[phaseAt(pond.hour, pond.season)]}`;
   byId('scene-time').textContent = clock(pond.hour);
   const sceneWeather = byId('scene-weather');
-  const weatherIcon = pond.weather === 'clear' && lightAt(pond.hour) === 0 ? 'wave' : weatherIcons[pond.weather];
+  const weatherIcon = pond.weather === 'clear' && lightAt(pond.hour, pond.season) === 0 ? 'moon' : weatherIcons[pond.weather];
   if (sceneWeather.dataset.icon !== weatherIcon) {
     sceneWeather.dataset.icon = weatherIcon;
     sceneWeather.innerHTML = icon(weatherIcon);
   }
   sceneWeather.setAttribute('aria-label', t[pond.weather]);
-  const mood = pond.oxygen < 5 ? [t.low, t.stressNote] : pond.algae > .39 ? [t.bloom, t.bloomNote] : pond.sediment > .30 ? [t.murky, t.murkyNote] : [t.calm, t.calmNote];
+  const mood = pond.oxygen < 5 ? [t.low, t.stressNote] : pond.algae > .39 ? [t.bloom, t.bloomNote] :
+    pond.sediment > .30 ? [t.murky, t.murkyNote] : [t.calm, pond.temperature > 25 ? x.warmNote :
+      phaseAt(pond.hour, pond.season) === 'night' ? x.nightNote : t.calmNote];
   byId('pond-mood').textContent = mood[0]!;
   byId('pond-insight').textContent = mood[1]!;
   byId('oxygen-dot').classList.toggle('stress', pond.oxygen < 5);
@@ -300,8 +528,10 @@ function updateReadings() {
   aerator.classList.toggle('in-progress', pond.aeration > 0);
   aerator.setAttribute('aria-pressed', String(pond.aeration > 0));
   const plant = app.querySelector<HTMLButtonElement>('[data-action="plant"]')!;
-  plant.disabled = pond.plants >= .999;
+  plant.disabled = pond.plantTarget >= .999;
   paintHistory();
+  updateSceneControls();
+  sound.update(pond);
 }
 
 function paintHistory() {
@@ -359,12 +589,8 @@ function animate(time: number) {
     elapsedVisual += elapsed;
     pendingHours += elapsed * .26 * speed;
     while (pendingHours >= .05) {
-      stepPond(pond, .05);
+      progress(.05);
       pendingHours -= .05;
-    }
-    if (pond.hour - lastSampleHour >= .65) {
-      history = [...history, reading(pond)].slice(-130);
-      lastSampleHour = pond.hour;
     }
   }
   if (!document.hidden && time - lastPaint > (reduced.matches ? 220 : 33)) {
@@ -378,5 +604,8 @@ function animate(time: number) {
   requestAnimationFrame(animate);
 }
 
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && observing && !byId<HTMLDialogElement>('specimen-dialog').open) setObservation(false);
+});
 render();
 requestAnimationFrame(animate);
