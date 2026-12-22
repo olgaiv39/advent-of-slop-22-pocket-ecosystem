@@ -342,9 +342,22 @@ dialog::backdrop { background: #08130dd9; }
   .water-reading svg { display: block; }
   .water-reading:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
   .water-reading span { font-size: .68rem; }
+  #reset span { display: none; }
   .species-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .species { min-height: 145px; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
+}
+
+@media (max-width: 350px) {
+  .masthead { padding-inline: 12px; }
+  .wordmark { gap: .4rem; font-size: .88rem; }
+  .wordmark svg { width: 20px; }
+  .tabs { gap: 7px; }
+  .tabs a { font-size: .74rem; }
+  #language { min-width: 38px; }
+  .hero-copy { padding-inline: 17px; }
+  .hero-copy h1 { font-size: 3.25rem; }
+  [lang="pl"] .hero-copy h1 { font-size: 2.65rem; }
 }

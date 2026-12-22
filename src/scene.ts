@@ -7,7 +7,7 @@ type Location = { species: Specimen; x: number; y: number; radius: number };
 const fish: Swimmer[] = [
   { species: 'carp', x: .72, y: .60, drift: 1.1, depth: .035, size: 1.25, direction: -1, phase: .12 },
   { species: 'carp', x: .49, y: .79, drift: .75, depth: .08, size: .75, direction: 1, phase: .35 },
-  { species: 'carp', x: .94, y: .66, drift: 1.15, depth: .05, size: .72, direction: -1, phase: .7 },
+  { species: 'carp', x: .89, y: .66, drift: 1.15, depth: .05, size: .72, direction: -1, phase: .7 },
   { species: 'roach', x: .55, y: .50, drift: 1.45, depth: .08, size: .64, direction: 1, phase: .3 },
   { species: 'roach', x: .50, y: .53, drift: 1.51, depth: .07, size: .48, direction: 1, phase: .55 },
   { species: 'roach', x: .61, y: .53, drift: 1.45, depth: .08, size: .42, direction: 1, phase: .6 },
@@ -127,8 +127,8 @@ export function paintSpecimen(canvas: HTMLCanvasElement, specimen: Specimen) {
   const { width, height } = canvas;
   c.clearRect(0, 0, width, height);
   c.save();
-  c.translate(width * .53, height * .53);
-  c.scale(width / 110, width / 110);
+  c.translate(width * (specimen === 'carp' || specimen === 'roach' ? .43 : .5), height * .53);
+  c.scale(width / 120, width / 120);
   if (specimen === 'carp' || specimen === 'roach') drawFish(c, specimen, -.05);
   else if (specimen === 'mallard') { c.scale(1.45, 1.45); drawDuck(c); }
   else if (specimen === 'crayfish') drawCrayfish(c, 0);
@@ -244,14 +244,17 @@ export class PondScene {
     fish.forEach((f, index) => {
       if (index >= Math.max(0, Math.round(pond.fish * (fish.length + 1)))) return;
       const oxygenStress = clamp((5 - pond.oxygen) / 5);
-      const px = ((w < 560 ? .08 : 0) + f.x * (w < 560 ? .86 : 1)) * w +
-        Math.sin(t * .09 * f.drift + f.phase) * w * .105;
-      const py = h * (f.y + Math.sin(t * .18 + f.phase) * f.depth - oxygenStress * (f.y - .29));
+      const mobile = w < 560;
+      const travel = t * .14 * f.drift + f.phase + (f.direction === 1 ? Math.PI : 0);
+      const heading = -Math.tanh(Math.cos(travel) * 4);
+      const center = mobile ? .18 + f.x * .78 : f.x;
+      const px = w * (center + Math.sin(travel) * .082);
+      const py = h * (f.y + (mobile ? .09 : 0) + Math.sin(t * .18 + f.phase) * f.depth - oxygenStress * (f.y - .29));
       const size = f.size * scale;
       c.save();
       c.translate(px, py);
-      c.rotate(Math.cos(t * .24 + f.phase) * .11 * f.direction);
-      c.scale(f.direction, 1);
+      c.rotate(Math.cos(t * .24 + f.phase) * .09 * heading);
+      c.scale(heading, 1);
       c.scale(size, size * (f.species === 'roach' ? .76 : 1));
       c.globalAlpha = clamp((.34 + day * .55) * (1 - murk * .64) + size * .12);
       drawFish(c, f.species, Math.sin(t * (2.1 + oxygenStress) + f.phase) * .24);

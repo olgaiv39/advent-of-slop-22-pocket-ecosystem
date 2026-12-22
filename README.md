@@ -11,6 +11,9 @@ The browser model updates temperature, dissolved oxygen, light, plant and algal 
 - [Royal Łazienki Museum's water map](https://www.lazienki-krolewskie.pl/public/upload/download/MAPA%20WODNA2.pdf)
 - [The museum's field guide to local flora and fauna](https://www.lazienki-krolewskie.pl/en/ogrody/fauna-i-flora)
 - [The museum's aquatic conservation project](https://www.lazienki-krolewskie.pl/en/aktualnosci/ochrona-ekosystemow-wodnych-w-lazienkach-krolewskich)
+- [The museum's educational notes on Łazienki carp](https://www.lazienki-krolewskie.pl/pl/edukacja/programy-dla-przedszkoli-i-szkol/lekcje-muzealne/lekcje-muzealne-szkoly-ponadpodstawowe)
+- [The Wildlife Trusts' common roach field guide](https://www.wildlifetrusts.org/wildlife-explorer/freshwater-fish/roach)
+- [IUCN's spiny-cheek crayfish profile](https://www.iucngisd.org/gisd/speciesname/Faxonius%2Blimosus)
 - [USGS on dissolved oxygen and water](https://www.usgs.gov/water-science-school/science/dissolved-oxygen-and-water)
 - [EPA on nutrient enrichment](https://www.epa.gov/caddis/nutrients)
 

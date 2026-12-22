@@ -140,7 +140,7 @@ function render() {
             <div class="time-controls">
               <button type="button" id="pause"></button>
               <div class="speeds" role="group" aria-label="${t.rates}">${playbackSpeeds.map(value => `<button data-speed="${value}" aria-pressed="false" type="button">${value}×</button>`).join('')}</div>
-              <button type="button" id="reset">${icon('reset')} <span>${t.reset}</span></button>
+              <button type="button" id="reset" aria-label="${t.reset}">${icon('reset')} <span>${t.reset}</span></button>
             </div>
           </div>
         </div>
@@ -162,6 +162,8 @@ function render() {
             <li><a href="https://www.lazienki-krolewskie.pl/public/upload/download/MAPA%20WODNA2.pdf">${t.map}</a></li>
             <li><a href="https://www.usgs.gov/water-science-school/science/dissolved-oxygen-and-water">${t.evidence}</a></li>
             <li><a href="https://www.epa.gov/caddis/nutrients">${t.nutrients}</a></li>
+            <li><a href="https://www.wildlifetrusts.org/wildlife-explorer/freshwater-fish/roach">${specimens.roach[lang][0]} · The Wildlife Trusts</a></li>
+            <li><a href="https://www.iucngisd.org/gisd/speciesname/Faxonius%2Blimosus">${specimens.crayfish[lang][0]} · IUCN</a></li>
           </ul>
         </details>
         <p>${t.credits}</p>

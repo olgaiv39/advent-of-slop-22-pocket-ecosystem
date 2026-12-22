@@ -73,6 +73,10 @@ async function main() {
     await mobile.getByRole('button', { name: 'Po polsku' }).tap();
     assert(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
+    const narrow = await open({ width: 320, height: 750 }, true);
+    await narrow.getByRole('button', { name: 'Po polsku' }).tap();
+    assert(await narrow.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
     if (capture) {
       const preview = await open({ width: 1200, height: 630 });
       await preview.addStyleTag({ content: 'advent-badge { visibility: hidden } .masthead { min-height: 53px; padding-top: 6px; } .scene { height: 577px; min-height: 0; }' });
