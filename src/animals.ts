@@ -85,7 +85,11 @@ export class Animals {
       const bottom = bottomFish(a);
       const bullhead = a.species === 'bullhead';
       const hide = bullhead && !evening && stress < .6;
-      if (a.timer <= 0 || (bullhead && evening && a.resting) || (hide && Math.abs(a.goal.x - shelter.x) > .001)) this.retarget(a, pond, evening);
+      if (bullhead && evening && a.resting) {
+        a.goal = { x: .48, y: .858 };
+        a.foraging = true;
+        a.timer = 8.4;
+      } else if (a.timer <= 0 || (hide && Math.abs(a.goal.x - shelter.x) > .001)) this.retarget(a, pond, evening);
       a.timer -= dt;
       const settled = Math.hypot((a.x - shelter.x), (a.y - shelter.y - .025)) < .030;
       a.resting = hide && settled;

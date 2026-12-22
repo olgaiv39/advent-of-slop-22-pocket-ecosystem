@@ -53,9 +53,8 @@ const weatherIcons: Record<Weather, Icon> = { clear: 'sun', rain: 'drop', heat: 
 const actionIcons: Record<Action, Icon> = { runoff: 'drop', aerate: 'wind', plant: 'leaf' };
 const playbackSpeeds = [1, 8, 24] as const;
 let speed: (typeof playbackSpeeds)[number] = playbackSpeeds.find(rate => String(rate) === saved('speed')) ?? 1;
-let pond = createPond('morning');
 const lastSeason = seasonIds.find(season => season === saved('season'));
-if (lastSeason) pond.season = lastSeason;
+let pond = createPond('morning', lastSeason);
 let history: Reading[] = [reading(pond)];
 let paused = reduced.matches;
 let lastSampleHour = pond.hour;
@@ -106,7 +105,7 @@ function render() {
       </nav>
     </header>
     <section class="scene" id="top" aria-label="${t.sceneLabel}">
-      <img class="scene-art" src="./art/palace-pond.webp" width="1536" height="1024" alt=""><div class="conditions" aria-hidden="true"></div>
+      <img class="scene-art" src="./art/palace-pond.webp" width="1536" height="1024" alt="">
       <canvas id="pond-art" class="pond-art" aria-hidden="true"></canvas>
       <div class="scene-shade" aria-hidden="true"></div>
       <div class="hero-copy">
@@ -439,8 +438,7 @@ function openSpecimen(sighting: Sighting, trigger: HTMLElement | null) {
 
 function reset(scenario: Scenario, baseline = false) {
   const season = baseline ? 'summer' : pond.season;
-  pond = createPond(scenario);
-  pond.season = season;
+  pond = createPond(scenario, season);
   storePreference('season', season);
   history = [reading(pond)];
   lastSampleHour = pond.hour;

@@ -35,9 +35,10 @@ const start: Record<Scenario, Pick<Pond, 'hour' | 'oxygen' | 'temperature' | 'nu
   restoration: { hour: 7, oxygen: 4.3, temperature: 22.1, nutrients: .52, algae: .66, plants: .2, detritus: .56, sediment: .21, weather: 'clear' },
 };
 
-export function createPond(scenario: Scenario): Pond {
-  return { ...start[scenario], scenario, grazers: .37, fish: .86, aeration: 0,
-    season: 'summer', shade: .18, plantTarget: start[scenario].plants, activity: .68 };
+export function createPond(scenario: Scenario, season: Season = 'summer'): Pond {
+  const temperature = start[scenario].temperature + seasons[season].temperature - seasons.summer.temperature;
+  return { ...start[scenario], temperature, scenario, grazers: .37, fish: .86, aeration: 0,
+    season, shade: .18, plantTarget: start[scenario].plants, activity: clamp((temperature - 3) / 22, .08, .68) };
 }
 
 export function lightAt(hour: number, season: Season = 'summer') {

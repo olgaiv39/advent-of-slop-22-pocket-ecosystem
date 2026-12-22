@@ -67,22 +67,13 @@ svg { inline-size: 1.2em; block-size: 1.2em; flex: none; vertical-align: middle;
   overflow: clip;
   background: #132d25;
 }
-.scene-art, .conditions, .scene-shade, .pond-art {
+.scene-art, .scene-shade, .pond-art {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 .scene-art { z-index: -4; object-fit: fill; }
-.conditions {
-  z-index: -3;
-  pointer-events: none;
-  background:
-    linear-gradient(rgba(7, 18, 30, var(--night, .12)), rgba(4, 17, 26, var(--night, .12))),
-    linear-gradient(rgba(47, 64, 71, var(--rain, 0)), rgba(34, 52, 48, var(--rain, 0))),
-    linear-gradient(rgba(186, 121, 61, var(--heat, 0)), transparent 54%),
-    linear-gradient(transparent 25%, rgba(116, 117, 50, var(--murk, .07)) 27% 100%);
-}
 .pond-art { z-index: -2; }
 .scene-shade {
   z-index: -1;
@@ -365,7 +356,6 @@ dialog::backdrop { background: #08130dd9; }
 [hidden] { display: none !important; }
 .scene { height: clamp(555px, 42vw, 710px); min-height: 555px; }
 .scene-art { object-fit: fill; }
-.scene .conditions { display: none; }
 .scene.painted .scene-art { visibility: hidden; }
 .scene .scene-shade { background: linear-gradient(0deg,#101b158f 0%, transparent 20%), linear-gradient(90deg, #091810d9, #0b1c16b2 24%, #0c211a26 51%, transparent 69%); }
 .scene-specimen { top: auto; right: clamp(15px, 4vw, 70px); bottom: clamp(73px, 8.5vw, 120px); }

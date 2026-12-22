@@ -39,10 +39,34 @@ const random = () => {
 const motes = Array.from({ length: 130 }, () => [random(), random(), random(), random()] as const);
 const decorations = [
   { species: 'mussel', x: .805, y: .891, size: .044 },
-  { species: 'lily', x: .888, y: .254, size: .109 },
-  { species: 'duckweed', x: .786, y: .268, size: .084 },
+  { species: 'lily', x: .854, y: .264, size: .076 },
+  { species: 'duckweed', x: .942, y: .265, size: .061 },
   { species: 'algae', x: .397, y: .505, size: .064 },
 ] as const;
+
+function lightTexture() {
+  const ray = document.createElement('canvas');
+  ray.width = 96;
+  ray.height = 256;
+  const c = ray.getContext('2d')!;
+  const softness = c.createLinearGradient(0, 0, ray.width, 0);
+  softness.addColorStop(0, '#e6ecac00');
+  softness.addColorStop(.38, '#e6ecacb7');
+  softness.addColorStop(.58, '#fff0b0ce');
+  softness.addColorStop(1, '#e6ecac00');
+  c.fillStyle = softness;
+  c.fillRect(0, 0, ray.width, ray.height);
+  c.globalCompositeOperation = 'destination-in';
+  const falloff = c.createLinearGradient(0, 0, 0, ray.height);
+  falloff.addColorStop(0, '#fff');
+  falloff.addColorStop(.18, '#fff9');
+  falloff.addColorStop(1, '#fff0');
+  c.fillStyle = falloff;
+  c.fillRect(0, 0, ray.width, ray.height);
+  return ray;
+}
+
+const shaft = lightTexture();
 
 function drawColonies(c: CanvasRenderingContext2D, id: Specimen, time = 0) {
   const duckweed = id === 'duckweed';
@@ -209,6 +233,8 @@ export class PondScene {
     this.lastRender = began;
     this.context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
     this.locations = this.paint(this.context, this.width, this.height, pond, this.camera, motion);
+    if (Math.abs(target.zoom - this.camera.zoom) < .02 && Math.abs(target.x - this.camera.x) < .009 &&
+      Math.abs(target.y - this.camera.y) < .009) this.frame.dataset.camera = this.following === null ? this.view : 'follow';
     if (this.artwork.naturalWidth) this.frame.classList.add('painted');
     const cost = performance.now() - began;
     this.detail = clamp(this.detail + (cost > 13 ? -.06 : .008), .42, 1);
@@ -266,19 +292,14 @@ export class PondScene {
     c.fillRect(0, Math.max(0, line), w, h - Math.max(0, line));
 
     if (line > -h * .7 && light > .06) {
-      const rays = c.createLinearGradient(0, line, 0, line + H * .49);
-      rays.addColorStop(0, `rgba(238,232,161,${.10 * light * (1 - murk * .78)})`);
-      rays.addColorStop(1, 'rgba(220,221,134,0)');
-      c.fillStyle = rays;
       for (let j = 0; j < 5; j++) {
         const shift = Math.sin(t * .45 + j) * .014;
-        const x = .18 + .105 * j + shift;
-        c.beginPath();
-        c.moveTo(sx(x), line);
-        c.lineTo(sx(x + .032), line);
-        c.lineTo(sx(x + .23), sy(.81));
-        c.lineTo(sx(x + .14), sy(.74));
-        c.fill();
+        c.save();
+        c.translate(sx(.18 + .105 * j + shift), line);
+        c.rotate(-.34 - .055 * j);
+        c.globalAlpha = (.18 + .07 * Math.cos(j * 3.2)) * light * (1 - murk * .78);
+        c.drawImage(shaft, -W * .017, 0, W * (.039 + .007 * (j % 3)), H * .64);
+        c.restore();
       }
     }
 
@@ -335,7 +356,7 @@ export class PondScene {
       c.save();
       c.globalAlpha = d.species === 'algae' ? .27 + pond.algae * .55 : .47 + outdoor * .36;
       if (art?.naturalWidth) {
-        const dh = size * art.naturalHeight / art.naturalWidth;
+        const dh = size * art.naturalHeight / art.naturalWidth * (d.species === 'lily' ? .61 : 1);
         c.drawImage(art, x - size / 2, y - dh * (d.species === 'lily' ? .55 : .45), size, dh);
       } else if (!art) {
         c.translate(x, y);

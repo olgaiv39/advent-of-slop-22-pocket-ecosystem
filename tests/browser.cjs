@@ -17,6 +17,7 @@ async function main() {
 
   async function open(viewport, mobile = false, reducedMotion = 'reduce') {
     const page = await browser.newPage({ viewport, reducedMotion, isMobile: mobile, hasTouch: mobile });
+    page.setDefaultTimeout(8500);
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', response => {
       if (response.url().startsWith(site) && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
@@ -45,7 +46,9 @@ async function main() {
     await desktop.getByRole('button', { name: 'Underwater', exact: true }).click();
     assert.equal(await desktop.getByRole('button', { name: 'Underwater', exact: true }).getAttribute('aria-pressed'), 'true');
     await desktop.getByRole('button', { name: 'Pond bottom', exact: true }).click();
+    await desktop.locator('[data-camera="bottom"]').waitFor();
     await desktop.locator('#pond-art').scrollIntoViewIfNeeded();
+    await capturePage(desktop, 'bottom-day');
     const canvas = desktop.locator('#pond-art');
     const rect = await canvas.boundingBox();
     await canvas.click({ position: { x: rect.width * .506, y: rect.height * .695 } });
@@ -129,6 +132,12 @@ async function main() {
     await desktop.getByLabel('Find the Palace reflected in the water').check();
     assert.match(await desktop.locator('#walk-count').textContent(), /^1 \/ 5/);
     assert.match(await desktop.locator('#discovered-count').textContent(), /^2 \/ 14/);
+
+    const englishDownload = desktop.waitForEvent('download');
+    await desktop.getByRole('button', { name: 'Save postcard' }).click();
+    const englishCard = await englishDownload;
+    assert.equal(englishCard.suggestedFilename(), 'beneath-the-palace-postcard.png');
+    assert.deepEqual(pngSize(await fs.readFile(await englishCard.path())), [1440, 1000]);
 
     await desktop.getByRole('button', { name: 'Po polsku' }).click();
     assert.equal(await desktop.locator('html').getAttribute('lang'), 'pl');

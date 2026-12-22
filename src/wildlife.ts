@@ -65,7 +65,7 @@ export const wildlife = {
     latin: 'Bufo bufo', park: true, group: 'amphibian',
     en: ['Common toad tadpoles', 'Shallow breeding waters during spring and early summer. The BioBlitz survey recorded tadpoles in the Belvedere Pond.', 'Mostly algae and decaying organic matter at the tadpole stage.', 'Small, dark larvae gather in the shallows before metamorphosis. Adults spend much of the year on land.', 'Graze on films and detritus in the shallows. Later they carry that energy onto land.', 'Native to Poland.'],
     pl: ['Kijanki ropuchy szarej', 'Płytkie wody rozrodcze wiosną i na początku lata. Podczas BioBlitzu kijanki odnotowano w Stawie Belwederskim.', 'W stadium kijanki głównie glony i rozkładająca się materia organiczna.', 'Drobne ciemne larwy gromadzą się na płyciznach przed przeobrażeniem. Dorosłe większość roku spędzają na lądzie.', 'Zjadają naloty glonów i detrytus na płyciznach. Po przeobrażeniu wynoszą część tej energii na ląd.', 'Gatunek rodzimy w Polsce.'],
-    sources: [record(), ['Froglife', 'https://www.froglife.org/info-advice/amphibians-and-reptiles/common-toad-2/']],
+    sources: [record(), ['Froglife', 'https://www.froglife.org/wp-content/uploads/2020/04/Common-Toad.pdf']],
   },
   crayfish: {
     latin: 'Faxonius limosus', park: true, group: 'invertebrate',
