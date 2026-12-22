@@ -1,32 +1,28 @@
-# My Advent of AI Slop entry
+# Beneath the Palace · Pod powierzchnią Łazienek
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+An interactive freshwater ecosystem inspired by the ponds of the Royal Łazienki in Warsaw. Watch the water, try a change to the pond, and follow its effects through a day and night. Day 22 of [Advent of AI Slop](https://advent-of-slop.quesma.com/).
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+[Open the pond](https://olgaiv39.github.io/advent-of-slop-22-pocket-ecosystem/)
 
-## Publishing
+The browser model updates temperature, dissolved oxygen, light, plant and algal growth, nutrients, and suspended sediment. The temperature and oxygen balance drive conditions for aquatic life. Readings are simulated. The cross-section and field guide mix park observations and representative freshwater ecology.
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+## Sources
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+- [Royal Łazienki Museum's water map](https://www.lazienki-krolewskie.pl/public/upload/download/MAPA%20WODNA2.pdf)
+- [The museum's field guide to local flora and fauna](https://www.lazienki-krolewskie.pl/en/ogrody/fauna-i-flora)
+- [The museum's aquatic conservation project](https://www.lazienki-krolewskie.pl/en/aktualnosci/ochrona-ekosystemow-wodnych-w-lazienkach-krolewskich)
+- [The museum's educational notes on Łazienki carp](https://www.lazienki-krolewskie.pl/pl/edukacja/programy-dla-przedszkoli-i-szkol/lekcje-muzealne/lekcje-muzealne-szkoly-ponadpodstawowe)
+- [The Wildlife Trusts' common roach field guide](https://www.wildlifetrusts.org/wildlife-explorer/freshwater-fish/roach)
+- [IUCN's spiny-cheek crayfish profile](https://www.iucngisd.org/gisd/speciesname/Faxonius%2Blimosus)
+- [USGS on dissolved oxygen and water](https://www.usgs.gov/water-science-school/science/dissolved-oxygen-and-water)
+- [EPA on nutrient enrichment](https://www.epa.gov/caddis/nutrients)
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+## How it was made
 
-## More
-
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
-
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+Olga Ivanova directed the project. OpenAI Codex (GPT-6) implemented the browser experience. ImageGen created the original pond backdrop, and the application draws the moving organisms on canvas. Session token usage was unavailable at publication.
 
 ```sh
-pnpm install
-pnpm dev      # http://localhost:5173/
+pnpm install --frozen-lockfile
+pnpm dev
 pnpm build
 ```
