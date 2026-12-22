@@ -1,0 +1,25 @@
+name: Inspect the public baseline and museum report
+on:
+  push:
+    branches: [day22-biodiversity-review]
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Read pages 62 to 65
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install poppler-utils
+          curl -fsSL --retry 2 -o /tmp/bio.pdf https://www.lazienki-krolewskie.pl/public/upload/download/BIOBLITZ_2025.pdf
+          pdftotext -layout -f 62 -l 65 /tmp/bio.pdf -
+      - name: Verify the current public build
+        if: always()
+        env:
+          PLAY_URL: https://olgaiv39.github.io/advent-of-slop-22-pocket-ecosystem/
+        run: |
+          curl -fsSL "$PLAY_URL" | head -26
+          npm install --prefix "$RUNNER_TEMP/qa" playwright --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/qa/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node tests/browser.cjs
