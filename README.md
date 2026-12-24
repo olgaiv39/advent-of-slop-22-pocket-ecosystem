@@ -30,3 +30,7 @@ pnpm build
 ```
 
 The Chromium regression script in `tests/browser.cjs` expects Playwright and a built site at the GitHub Pages subpath, or a URL supplied via `PLAY_URL`.
+
+## Docker
+
+Run `docker compose up --build` to serve the production build locally. See the [Docker guide](docs/docker.md) for the port, development and validation commands.
