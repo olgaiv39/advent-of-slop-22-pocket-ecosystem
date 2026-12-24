@@ -37,6 +37,12 @@ async function main() {
   try {
     const desktop = await open({ width: 1440, height: 1000 });
     await capturePage(desktop, 'desktop');
+    const methodology = desktop.locator('#sources');
+    await methodology.getByText('About the pond', { exact: true }).click();
+    await methodology.getByText('Readings come from the simulation.', { exact: false }).waitFor();
+    assert.match(await desktop.locator('#keeper .section-title').textContent(), /Model values.*relative indices/);
+    assert.match(await methodology.getByRole('link', { name: /BioBlitz 2025/ }).getAttribute('href'), /#page=62$/);
+    await methodology.getByText('About the pond', { exact: true }).click();
     const oxygen = desktop.locator('#value-oxygen');
     const clarity = desktop.locator('#value-clarity');
     assert.equal(await oxygen.textContent(), '8.3');
