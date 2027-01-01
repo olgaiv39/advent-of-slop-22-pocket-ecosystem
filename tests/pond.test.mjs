@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyAction, createPond, lightAt, scenarioIds, seasonIds, stepPond } from '../src/pond.ts';
+import { applyAction, createPond, lightAt, scenarioIds, seasonIds, stepPond, surfaceLight } from '../src/pond.ts';
 import { PondPlayback } from '../src/playback.ts';
 
 test('fixed steps replay all pond scenarios and keep state within physical display bounds',()=>{
@@ -125,4 +125,86 @@ test('resume anchors the first delayed callback, and reset discards owed steps',
   assert.equal(ticks,64);
   playback.advance(4500,1,step);
   assert.equal(ticks,69);
+});
+
+test('full shade leaves 22 percent of the same starting surface light', () => {
+  const pond = createPond('restoration','summer');
+  pond.hour = 12;
+  pond.shade = 0;
+  const full = surfaceLight(pond);
+  assert.ok(full > .5);
+  pond.shade = 1;
+  assert.ok(Math.abs(surfaceLight(pond) - full * .22) < 1e-12);
+});
+
+test('fish absent from the model do not appear in favorable water', () => {
+  const pond = createPond('restoration');
+  pond.fish = 0;
+  applyAction(pond, 'aerate');
+  stepPond(pond, 24);
+  assert.equal(pond.fish, 0);
+});
+
+test('suspend preserves previously measured elapsed time across a long hidden interval', () => {
+  const clock = new PondPlayback();
+  let elapsed = 0;
+  const step = hours => { elapsed += hours; };
+  clock.resume(0);
+  clock.advance(2500, 24, step);
+  assert.ok(Math.abs(elapsed - 3.2) < 1e-10);
+  clock.suspend();
+  clock.resume(52000);
+  for (let i=0; i<5; i++) clock.advance(52000, 24, step);
+  assert.ok(Math.abs(elapsed - 15.6) < 1e-10);
+});
+
+test('two commands split an owed integration step and run in dispatch order', () => {
+  const clock = new PondPlayback();
+  // Commands accepted at 2,507 ms and 24× have a target of 15.64368 hours.
+  const due = 15.64368;
+  let time = 0;
+  const names = [];
+  const step = hours => {
+    assert.ok(hours > 0 && hours <= .05);
+    time += hours;
+    if (names.length === 0) assert.ok(time <= due + 1e-10, 'Never advance past an unapplied command');
+  };
+  clock.resume(0);
+  clock.account(2507, 24);
+  for (const name of ['rain', 'aerate']) clock.schedule(() => {
+    assert.ok(Math.abs(time - due) < 1e-10, 'Apply only after the pre-command interval');
+    names.push(name);
+  });
+  clock.settle(step);
+  assert.deepEqual(names, []);
+  // Old RAF timestamps may drain queued work, but cannot change the wall-time watermark.
+  for (let i=0; i<5; i++) clock.advance(2506, 24, step);
+  assert.deepEqual(names, ['rain', 'aerate']);
+  assert.ok(Math.abs(time - due) < 1e-10);
+  clock.advance(2600, 8, step);
+  assert.ok(Math.abs(time - 15.8) < 1e-10, 'Retain the grid and account future time at the new speed');
+});
+
+test('a queued Dusk jump ends its recovery batch and reset cancels queued work', () => {
+  const clock = new PondPlayback();
+  let elapsed = 0, jumps = 0, samples = 0;
+  const step = hours => { elapsed += hours; };
+  clock.resume(0);
+  clock.account(1000, 24);
+  clock.schedule(() => { jumps++; }, true);
+  clock.schedule(() => { samples++; });
+  clock.suspend();
+  clock.settle(step, false);
+  assert.equal(jumps, 0);
+  clock.settle(step, false);
+  assert.ok(Math.abs(elapsed - 6.24) < 1e-10);
+  assert.equal(jumps, 1);
+  assert.equal(samples, 0);
+  clock.settle(step, false);
+  assert.equal(samples, 1);
+  clock.schedule(() => { samples++; });
+  clock.reset();
+  clock.advance(10000, 24, step);
+  for (let i=0; i<5; i++) clock.advance(12500, 24, step);
+  assert.equal(samples, 1);
 });
