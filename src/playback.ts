@@ -7,6 +7,10 @@ export class PondPlayback {
   private last: number | null = null;
   private pendingHours = 0;
 
+  resume(now: number) {
+    if (Number.isFinite(now)) this.last = now;
+  }
+
   suspend() { this.last = null; }
 
   reset() {

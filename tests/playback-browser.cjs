@@ -26,8 +26,8 @@ async function main() {
       const act = locator => mobile ? locator.tap() : locator.click();
       const frame = ms => page.evaluate(at => window.stepTestFrame(at), ms);
       await act(page.getByRole('button', { name: '24×' }));
-      await act(page.getByRole('button', { name: 'Play', exact: true }));
       await frame(1000);
+      await act(page.getByRole('button', { name: 'Play', exact: true }));
       await frame(3500);
       assert.equal(await page.locator('#scene-time').textContent(), '12:27', 'Draw once after the first bounded catch-up batch');
       for (let i=0; i<5; i++) await frame(3500);

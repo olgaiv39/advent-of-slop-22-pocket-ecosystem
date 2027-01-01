@@ -111,3 +111,18 @@ test('playback uses the authored visible speed and excludes paused wall time', (
     assert.equal(ticks,46);
   }
 });
+
+test('resume anchors the first delayed callback, and reset discards owed steps', () => {
+  const playback = new PondPlayback();
+  let ticks = 0;
+  const step = () => { ticks++; };
+  playback.resume(1000);
+  playback.advance(3500,24,step);
+  assert.equal(ticks,64);
+  playback.reset();
+  playback.resume(3500);
+  playback.advance(3500,24,step);
+  assert.equal(ticks,64);
+  playback.advance(4500,1,step);
+  assert.equal(ticks,69);
+});

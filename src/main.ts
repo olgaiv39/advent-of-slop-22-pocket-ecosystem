@@ -319,9 +319,10 @@ function render() {
   });
   byId<HTMLSelectElement>('scenario').addEventListener('change', event => reset((event.target as HTMLSelectElement).value as Scenario));
   byId('pause').addEventListener('click', () => {
-    advancePlayback(performance.now());
+    const now = performance.now();
+    advancePlayback(now);
     paused = !paused;
-    playback.suspend();
+    synchronizePlayback(now);
     updateReadings();
   });
   byId('reset').addEventListener('click', () => reset(pond.scenario));
@@ -459,6 +460,7 @@ function reset(scenario: Scenario, baseline = false) {
   history = [reading(pond)];
   lastSampleHour = pond.hour;
   playback.reset();
+  synchronizePlayback(performance.now());
   elapsedVisual = 0;
   effect = null;
   scene.reset();
@@ -594,8 +596,13 @@ function paintHistory() {
   byId('axis-end').textContent = `${day(end)} · ${clock(end)}`;
 }
 
-function advancePlayback(time: number) {
-  if (document.hidden || paused) return;
+function synchronizePlayback(time: number) {
+  if (document.hidden || paused) playback.suspend();
+  else playback.resume(time);
+}
+
+function advancePlayback(time: number, active = !document.hidden && !paused) {
+  if (!active) return;
   elapsedVisual += Math.min(.25, playback.advance(time, speed, progress));
 }
 
@@ -612,9 +619,14 @@ function animate(time: number) {
   requestAnimationFrame(animate);
 }
 
-document.addEventListener('visibilitychange', () => playback.suspend());
+document.addEventListener('visibilitychange', () => {
+  const now = performance.now();
+  if (document.hidden && !paused) advancePlayback(now, true);
+  synchronizePlayback(now);
+});
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && observing && !byId<HTMLDialogElement>('specimen-dialog').open) setObservation(false);
 });
 render();
+synchronizePlayback(performance.now());
 requestAnimationFrame(animate);
