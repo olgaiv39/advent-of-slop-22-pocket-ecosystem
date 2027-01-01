@@ -169,6 +169,8 @@ function drawAnimal(c: CanvasRenderingContext2D, a: Animal, x: number, y: number
 }
 
 export class PondScene {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly frame: HTMLElement;
   private readonly context: CanvasRenderingContext2D | null;
   private readonly artwork = texture('palace-pond.webp');
   private readonly wood = texture('willow-root.webp');
@@ -185,7 +187,9 @@ export class PondScene {
   view: View = 'palace';
   following: number | null = null;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly frame: HTMLElement) {
+  constructor(canvas: HTMLCanvasElement, frame: HTMLElement) {
+    this.canvas = canvas;
+    this.frame = frame;
     this.context = canvas.getContext('2d', { alpha: false });
     for (const a of this.animals.individuals) sprite(a.species);
     for (const a of decorations) sprite(a.species);
