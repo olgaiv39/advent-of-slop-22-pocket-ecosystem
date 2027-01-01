@@ -9,6 +9,7 @@ import { speciesName, survey, wildlife } from './wildlife';
 import type { Specimen } from './wildlife';
 import { bindGuide, discover, discoveries, guideMarkup, updateDiscoveries } from './guide';
 import { Ambience } from './ambience';
+import { PondPlayback } from './playback';
 import { savePostcard } from './postcard';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -61,8 +62,7 @@ let lastSampleHour = pond.hour;
 let elapsedVisual = 0;
 let lastPaint = 0;
 let lastReadout = 0;
-let pendingHours = 0;
-let timeWas = 0;
+const playback = new PondPlayback();
 let scene: PondScene;
 let observer: ResizeObserver | undefined;
 let chartObserver: ResizeObserver | undefined;
@@ -287,6 +287,7 @@ function render() {
   const season = byId<HTMLSelectElement>('season');
   season.value = pond.season;
   season.addEventListener('change', () => {
+    advancePlayback(performance.now());
     pond.season = season.value as Season;
     storePreference('season', pond.season);
     if (scene.tracked?.species === 'toad' && (pond.season === 'autumn' || pond.season === 'winter')) scene.stopFollowing();
@@ -295,12 +296,14 @@ function render() {
   });
   const shade = byId<HTMLInputElement>('shade');
   shade.addEventListener('input', () => {
+    advancePlayback(performance.now());
     pond.shade = Number(shade.value) / 100;
     setEffect('shadeNote');
     updateReadings();
   });
   const plants = byId<HTMLInputElement>('plant-cover');
   plants.addEventListener('input', () => {
+    advancePlayback(performance.now());
     pond.plantTarget = Number(plants.value) / 100;
     setEffect('coverNote');
     updateReadings();
@@ -315,18 +318,25 @@ function render() {
     byId('language').focus({ preventScroll: true });
   });
   byId<HTMLSelectElement>('scenario').addEventListener('change', event => reset((event.target as HTMLSelectElement).value as Scenario));
-  byId('pause').addEventListener('click', () => { paused = !paused; updateReadings(); });
+  byId('pause').addEventListener('click', () => {
+    advancePlayback(performance.now());
+    paused = !paused;
+    playback.suspend();
+    updateReadings();
+  });
   byId('reset').addEventListener('click', () => reset(pond.scenario));
   byId('sample').addEventListener('click', () => addNote({ key: 'sampled', hour: pond.hour, reading: reading(pond), clarity: clarity(pond) }));
   document.querySelectorAll<HTMLButtonElement>('[data-weather]').forEach(button => button.addEventListener('click', () => {
     const weather = button.dataset.weather as Weather;
     if (pond.weather === weather) return;
+    advancePlayback(performance.now());
     pond.weather = weather;
     addNote({ key: 'weatherChanged', hour: pond.hour, detail: weather });
     updateReadings();
   }));
   document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button => button.addEventListener('click', () => {
     const action = button.dataset.action as Action;
+    advancePlayback(performance.now());
     applyAction(pond, action);
     if (action === 'plant') setEffect('coverNote');
     const key = action === 'runoff' ? 'addedRunoff' : action === 'aerate' ? 'aerated' : 'planted';
@@ -334,6 +344,7 @@ function render() {
     updateReadings();
   }));
   document.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach(button => button.addEventListener('click', () => {
+    advancePlayback(performance.now());
     speed = Number(button.dataset.speed) as typeof speed;
     storePreference('speed', String(speed));
     updateReadings();
@@ -447,7 +458,7 @@ function reset(scenario: Scenario, baseline = false) {
   storePreference('season', season);
   history = [reading(pond)];
   lastSampleHour = pond.hour;
-  pendingHours = 0;
+  playback.reset();
   elapsedVisual = 0;
   effect = null;
   scene.reset();
@@ -467,6 +478,7 @@ function progress(hours: number) {
 }
 
 function advanceToDusk() {
+  advancePlayback(performance.now());
   // Integrate each step so a time jump still changes the whole water column.
   for (let i = 0; i < 490; i++) {
     if (phaseAt(pond.hour, pond.season) === 'dusk') break;
@@ -582,17 +594,13 @@ function paintHistory() {
   byId('axis-end').textContent = `${day(end)} · ${clock(end)}`;
 }
 
+function advancePlayback(time: number) {
+  if (document.hidden || paused) return;
+  elapsedVisual += Math.min(.25, playback.advance(time, speed, progress));
+}
+
 function animate(time: number) {
-  const elapsed = Math.min(.25, (time - (timeWas || time)) / 1000);
-  timeWas = time;
-  if (!document.hidden && !paused) {
-    elapsedVisual += elapsed;
-    pendingHours += elapsed * .26 * speed;
-    while (pendingHours >= .05) {
-      progress(.05);
-      pendingHours -= .05;
-    }
-  }
+  advancePlayback(time);
   if (!document.hidden && time - lastPaint > (reduced.matches ? 220 : 33)) {
     scene.render(pond, elapsedVisual, !reduced.matches);
     lastPaint = time;
@@ -604,6 +612,7 @@ function animate(time: number) {
   requestAnimationFrame(animate);
 }
 
+document.addEventListener('visibilitychange', () => playback.suspend());
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && observing && !byId<HTMLDialogElement>('specimen-dialog').open) setObservation(false);
 });

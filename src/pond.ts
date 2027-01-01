@@ -80,9 +80,31 @@ export function applyAction(pond: Pond, action: Action) {
   }
 }
 
-// One well-mixed water column. Each step is measured in simulated hours.
+export const pondStepHours = .05;
+export const maxPondBatchHours = 24;
+
+// Integrate one well-mixed column of water. Callers advance multiple batches for longer runs.
 export function stepPond(pond: Pond, hours: number) {
-  const { algae, nutrients, plants, detritus, grazers, fish, oxygen, sediment, weather, temperature } = pond;
+  if (!Number.isFinite(hours) || hours < 0 || hours > maxPondBatchHours) {
+    throw new RangeError('Advance the pond by 0 to 24 simulated hours per batch.');
+  }
+  const whole = Math.floor(hours / pondStepHours);
+  for (let tick = 0; tick < whole; tick++) advanceInterval(pond, pondStepHours);
+  const remaining = hours - whole * pondStepHours;
+  if (remaining > 0) advanceInterval(pond, remaining);
+}
+
+function advanceInterval(pond: Pond, hours: number) {
+  if (pond.aeration > 0 && pond.aeration < hours) {
+    const beforeExpiry = pond.aeration;
+    integrate(pond, beforeExpiry);
+    hours -= beforeExpiry;
+  }
+  integrate(pond, hours);
+}
+
+function integrate(pond: Pond, hours: number) {
+  const { algae, nutrients, plants, detritus, grazers, fish, oxygen, sediment, weather, temperature, activity } = pond;
   const rain = weather === 'rain';
   const daylight = surfaceLight(pond);
   const underwaterLight = daylight * (.25 + .75 * clarity(pond));
@@ -107,11 +129,11 @@ export function stepPond(pond: Pond, hours: number) {
   pond.plants = clamp(plants + hours * (.095 * (pond.plantTarget - plants) +
     .012 * plants * (1 - plants) * underwaterLight - .004 * plants * (1 - underwaterLight)));
   const thermalActivity = clamp((temperature - 3) / 16, .08, 1) * (1 - clamp((temperature - 25) / 14));
-  pond.activity += hours * .29 * (thermalActivity * (1 - lowOxygen * .75) - pond.activity);
+  pond.activity = clamp(activity + hours * .29 * (thermalActivity * (1 - lowOxygen * .75) - activity));
   pond.grazers = clamp(grazers + hours * (.10 * grazers * (1 - grazers) * algae - (.006 + lowOxygen * .04) * grazers), .001);
   pond.fish = clamp(fish + hours * (.004 * fish * (1 - fish) * clamp(grazers / .25) - .072 * fish * lowOxygen ** 1.4));
   const photosynthesis = underwaterLight * (.79 * plants + .69 * algae);
-  const demand = .045 + .13 * plants + .67 * algae + .085 * fish * pond.activity + 15 * decay;
+  const demand = .045 + .13 * plants + .67 * algae + .085 * fish * activity + 15 * decay;
   const exchange = (saturation - oxygen) * (.11 + (rain ? .12 : 0) + (pond.aeration > 0 ? .8 : 0));
   pond.oxygen = clamp(oxygen + hours * (photosynthesis - demand + exchange), 0, 15);
   pond.aeration = Math.max(0, pond.aeration - hours);

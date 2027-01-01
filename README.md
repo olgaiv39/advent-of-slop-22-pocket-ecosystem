@@ -34,3 +34,7 @@ The Chromium regression script in `tests/browser.cjs` expects Playwright and a b
 ## Docker
 
 Run `docker compose up --build` to serve the production build locally. See the [Docker guide](docs/docker.md) for the port, development and validation commands.
+
+## Numerical timing
+
+The pond is an illustrative one-column model. It uses simultaneous bounded Euler updates of at most 0.05 simulated hours and splits a step where aeration expires. The model accepts up to 24 simulated hours per batch. Longer experiments can use multiple batches. Visible playback retains elapsed simulation time after delayed frames and processes at most 64 steps per callback. Hidden and paused intervals do not accrue work. Controls act on the currently processed state, including during catch-up. Reset deliberately clears pending playback. Model values describe the exhibit and do not predict the real pond.
